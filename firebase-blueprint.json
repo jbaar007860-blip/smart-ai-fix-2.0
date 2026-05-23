@@ -1,0 +1,211 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and preferences",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "favorites": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Tool": {
+      "title": "Tool",
+      "description": "AI Tool data",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "industry": { "type": "string" },
+        "link": { "type": "string", "format": "uri" },
+        "isFree": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "image": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "pros": { "type": "array", "items": { "type": "string" } },
+        "cons": { "type": "array", "items": { "type": "string" } },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "link"]
+    },
+    "Rating": {
+      "title": "Rating",
+      "description": "User rating for a tool",
+      "type": "object",
+      "properties": {
+        "toolId": { "type": "string" },
+        "userId": { "type": "string" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toolId", "userId", "rating"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "Tool submission from a user",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "category": { "type": "string" },
+        "pricing": { "type": "string" },
+        "description": { "type": "string" },
+        "userId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "url", "userId", "status"]
+    },
+    "Newsletter": {
+      "title": "Newsletter",
+      "description": "Newsletter subscription",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "subscribedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email"]
+    },
+    "VaultSnippet": {
+      "title": "VaultSnippet",
+      "description": "AI Lab process output stored by user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "tool": { "type": "string" },
+        "toolName": { "type": "string" },
+        "input": { "type": "string" },
+        "output": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "tool", "input", "output"]
+    },
+    "UsageGuide": {
+      "title": "UsageGuide",
+      "description": "Dynamic/custom step-by-step usage guide for a tool",
+      "type": "object",
+      "properties": {
+        "toolId": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "stepNumber": { "type": "number" },
+              "title": { "type": "string" },
+              "instruction": { "type": "string" }
+            },
+            "required": ["stepNumber", "title", "instruction"]
+          }
+        },
+        "isAiGenerated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toolId", "steps"]
+    },
+    "PriceHistory": {
+      "title": "PriceHistory",
+      "description": "Tracking over-time price changes of a tool module",
+      "type": "object",
+      "properties": {
+        "toolId": { "type": "string" },
+        "history": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": { "type": "string" },
+              "price": { "type": "number" }
+            },
+            "required": ["date", "price"]
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["toolId", "history"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "User profiles"
+    },
+    "/tools/{toolId}": {
+      "schema": { "$ref": "Tool" },
+      "description": "AI Tools directory"
+    },
+    "/ratings/{ratingId}": {
+      "schema": { "$ref": "Rating" },
+      "description": "User ratings and reviews"
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "Submission" },
+      "description": "Tool submissions for review"
+    },
+    "/newsletter/{email}": {
+      "schema": { "$ref": "Newsletter" },
+      "description": "Newsletter subscribers"
+    },
+    "/vault_snippets/{snippetId}": {
+      "schema": { "$ref": "VaultSnippet" },
+      "description": "User saved AI lab results"
+    },
+    "/usage-guides/{guideId}": {
+      "schema": { "$ref": "UsageGuide" },
+      "description": "Step-by-step tool guides"
+    },
+    "/price-history/{historyId}": {
+      "schema": { "$ref": "PriceHistory" },
+      "description": "Historical price tracking logs"
+    },
+    "/subscriptions/{subId}": {
+      "description": "User active subscriptions",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "planId": { "type": "string" },
+          "status": { "type": "string" },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "/ai_packages/{packageId}": {
+      "description": "Pre-defined or user-created tool packages",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "toolIds": { "type": "array", "items": { "type": "string" } },
+          "price": { "type": "number" },
+          "type": { "type": "string", "enum": ["system", "custom"] },
+          "createdBy": { "type": "string" },
+          "fingerprint": { "type": "string" } 
+        }
+      }
+    },
+    "/tool_requests/{requestId}": {
+      "description": "User requests for specific paid AI integrations",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "userId": { "type": "string" },
+          "toolName": { "type": "string" },
+          "useCase": { "type": "string" },
+          "status": { "type": "string", "enum": ["pending", "reviewed", "integrated"] },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}

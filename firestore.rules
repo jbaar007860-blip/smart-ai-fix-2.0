@@ -1,0 +1,227 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string
+    //   - photoURL: string
+    //   - role: string (user|admin)
+    //   - favorites: list (strings)
+    //   - createdAt: timestamp
+    //
+    // Collection: tools
+    // Document ID: {toolId}
+    // Fields:
+    //   - name: string (required)
+    //   - category: string (required)
+    //   - industry: string
+    //   - link: string (required)
+    //   - isFree: bool
+    //   - rating: number
+    //   - image: string
+    //   - tags: list
+    //   - pros: list
+    //   - cons: list
+    //   - verified: bool
+    //
+    // Collection: ratings
+    // Document ID: {ratingId}
+    // Fields:
+    //   - toolId: string (required)
+    //   - userId: string (required)
+    //   - rating: number (required)
+    //   - comment: string
+    //
+    // Collection: submissions
+    // Document ID: {submissionId}
+    // Fields:
+    //   - name: string (required)
+    //   - url: string (required)
+    //   - status: string (pending|approved|rejected)
+    //   - userId: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) || 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         request.auth.token.email == "jbaar007860@gmail.com");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['user', 'admin'] &&
+             (!('favorites' in data) || data.favorites is list) &&
+             (!('reputation' in data) || data.reputation is number) &&
+             (!('walletAddress' in data) || data.walletAddress is string);
+    }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+
+    function isValidTool(data) {
+      return data.keys().hasAll(['name', 'category', 'link']) &&
+             data.name is string && data.name.size() < 100 &&
+             data.category is string &&
+             data.link is string;
+    }
+
+    function isValidRating(data) {
+      return data.keys().hasAll(['toolId', 'userId', 'rating']) &&
+             data.toolId is string &&
+             data.userId == request.auth.uid &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll(['name', 'url', 'userId', 'status']) &&
+             data.userId == request.auth.uid &&
+             data.status == 'pending';
+    }
+
+    function isValidSnippet(data) {
+      return data.keys().hasAll(['userId', 'tool', 'input', 'output']) &&
+             data.userId == request.auth.uid &&
+             data.tool is string &&
+             data.input is string && data.input.size() <= 10000 &&
+             data.output is string && data.output.size() <= 20000;
+    }
+
+    function isValidUsageGuide(data) {
+      return data.keys().hasAll(['toolId', 'steps']) &&
+             data.toolId is string &&
+             data.steps is list;
+    }
+
+    function isValidPriceHistory(data) {
+      return data.keys().hasAll(['toolId', 'history']) &&
+             data.toolId is string &&
+             data.history is list;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Users Collection
+    match /users/{userId} {
+      allow read: if true; 
+      allow create: if isAuthenticated() && isValidId(userId) && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'user';
+      allow update: if isAuthenticated() && isValidId(userId) && 
+                      ((isOwner(userId) && request.resource.data.role == resource.data.role && 
+                        request.resource.data.reputation == resource.data.reputation) || 
+                       isAdmin());
+    }
+
+    // Admins Collection
+    match /admins/{adminId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Tools Collection
+    match /tools/{toolId} {
+      allow read: if true; // Public directory
+      allow write: if isAdmin();
+    }
+
+    // Ratings Collection
+    match /ratings/{ratingId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidRating(request.resource.data);
+      allow update: if isOwner(resource.data.userId) && isValidRating(request.resource.data);
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Submissions Collection
+    match /submissions/{submissionId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidSubmission(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // Vault Snippets Collection
+    match /vault_snippets/{snippetId} {
+      allow read: if isOwner(resource.data.userId);
+      allow list: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidSnippet(request.resource.data);
+      allow delete: if isOwner(resource.data.userId) || isAdmin();
+    }
+
+    // Subscriptions
+    match /subscriptions/{subId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // AI Packages
+    match /ai_packages/{packageId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+
+    // Tool Requests
+    match /tool_requests/{requestId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow create: if isAuthenticated();
+      allow delete: if isAdmin();
+    }
+
+    // Newsletter Collection
+    match /newsletter/{email} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Service Settings
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Usage Guides
+    match /usage_guides/{guideId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && isValidUsageGuide(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Price History
+    match /price_history/{historyId} {
+      allow read: if true;
+      allow create, update: if isAuthenticated() && isValidPriceHistory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}
